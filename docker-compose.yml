@@ -1,0 +1,91 @@
+version: '3.8'
+
+services:
+  # Frontend - Vue.js
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: uspewniy_frontend
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      - VITE_API_URL=http://localhost:3000/api
+    depends_on:
+      - backend
+    networks:
+      - uspewniy_network
+    command: npm run dev
+
+  # Backend - Express.js
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: uspewniy_backend
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    environment:
+      - NODE_ENV=development
+      - PORT=3000
+      - DB_HOST=mysql
+      - DB_USER=uspewniy_user
+      - DB_PASSWORD=uspewniy_password
+      - DB_NAME=uspewniy_db
+      - DB_PORT=3306
+    depends_on:
+      - mysql
+    networks:
+      - uspewniy_network
+    command: npm run dev
+
+  # MySQL Database
+  mysql:
+    image: mysql:8.0
+    container_name: uspewniy_mysql
+    ports:
+      - "3306:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=root_password
+      - MYSQL_DATABASE=uspewniy_db
+      - MYSQL_USER=uspewniy_user
+      - MYSQL_PASSWORD=uspewniy_password
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./backend/db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - uspewniy_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  # phpMyAdmin
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin:latest
+    container_name: uspewniy_phpmyadmin
+    ports:
+      - "8080:80"
+    environment:
+      - PMA_HOST=mysql
+      - PMA_PORT=3306
+      - PMA_USER=root
+      - PMA_PASSWORD=root_password
+      - UPLOAD_LIMIT=100M
+    depends_on:
+      - mysql
+    networks:
+      - uspewniy_network
+
+networks:
+  uspewniy_network:
+    driver: bridge
+
+volumes:
+  mysql_data:
